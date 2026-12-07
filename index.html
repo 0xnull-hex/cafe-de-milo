@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ミロのわくわくカフェ経営 改・表情つき - シミュレーション</title>
+<title>Café de Milo｜ミロのカフェ経営シミュレーション</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:"Hiragino Sans","Yu Gothic",sans-serif;background:linear-gradient(180deg,#fff3e0,#ffe0b2 55%,#ffccbc);color:#3e2723;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:18px 14px 30px}
@@ -149,8 +149,8 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="shop-banner" role="img" aria-label="カフェの店内 - 木のテーブルと椅子、カウンターとメニューボードのある明るい店内"><span id="bannerLabel">☕ カフェ「わくわく」店内</span></div>
-  <h1>☕ ミロのわくわくカフェ経営・改</h1>
+  <div class="shop-banner" role="img" aria-label="カフェの店内 - 木のテーブルと椅子、カウンターとメニューボードのある明るい店内"><span id="bannerLabel">☕ Café de Milo 店内</span></div>
+  <h1>☕ Café de Milo <span style="font-size:14px;opacity:.65;font-weight:600">カフェ・ド・ミロ</span></h1>
   <p class="sub">主人公ミロと店を切り盛りする経営シミュレーション、パワーアップ版！<br>メニュー開発・設備投資・ランダムイベント・日替わりミッションに加え、<b>常連さんシステム</b>と<b>ミロの成長（毎晩2択）</b>、4日目の新メニュー解禁が追加されました。さらに新機能として<b>特別注文クエスト</b>、<b>曜日・週末ボーナス</b>、<b>セーブ＆記録（ベスト資金・クリア回数）</b>が入っています。<br>終わりのない<b>エンドレス経営</b>！資金¥30,000が最初の目標で、達成しても店は続きます。毎週の家賃¥8,000を払いながら、どこまで大きくできるか挑戦しよう（資金がマイナスになると閉店）。</p>
 
   <div class="col-left">
@@ -448,7 +448,7 @@ function start(){
   weatherPlan=Array.from({length:7},()=>WEATHERS[Math.floor(Math.random()*WEATHERS.length)]);
   logEl.innerHTML=''; $('result').style.display='none'; $('controlCard').style.display='block';
   const p=$('price'); const m=MENUS.coffee; p.min=m.min;p.max=m.max;p.value=m.def;
-  log('☕ カフェ「わくわく」開店！エンドレス経営のはじまりです。最初の目標は資金¥30,000。毎週末に家賃¥8,000が引かれるので赤字に注意。明日の予報を見て仕入を計画するのがコツです。','day');
+  log('☕ Café de Milo 開店！エンドレス経営のはじまりです。最初の目標は資金¥30,000。毎週末に家賃¥8,000が引かれるので赤字に注意。明日の予報を見て仕入を計画するのがコツです。','day');
   log('ミロ「店長、値段と仕入はお任せします。淹れるのは私が全力でやりますからね！」','milo');
   startDay();
 }
@@ -597,7 +597,7 @@ function applyScene(){
   const bg = sc==='evening' ? EVENING_BG : sc==='night' ? NIGHT_BG : DAY_BG;
   document.documentElement.style.setProperty('--cafe-bg', bg);
   const names={day:'昼',evening:'夕方',night:'夜'};
-  const label=$('bannerLabel'); if(label) label.textContent='☕ カフェ「わくわく」店内・'+names[sc];
+  const label=$('bannerLabel'); if(label) label.textContent='☕ Café de Milo 店内・'+names[sc];
   const sn=$('sceneName'); if(sn) sn.textContent=(sceneMode==='auto'?'自動（':'')+names[sc]+(sceneMode==='auto'?'）':'');
   document.querySelectorAll('.scene-btn').forEach(b=>{ b.style.outline = b.dataset.scene===sceneMode ? '3px solid #fff' : 'none'; b.style.filter = b.dataset.scene===sceneMode ? 'brightness(1.15)' : 'none'; });
 }
