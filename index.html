@@ -216,6 +216,9 @@
 .kb-help b{background:#f7ead9;border:1px solid #d9bd93;border-radius:4px;padding:0 4px}
 @media(min-width:1000px){ .kb-help{display:block} }
 </style>
+<style>
+.kb-focus{outline:3px solid #ffca7a !important;outline-offset:2px}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -286,7 +289,7 @@
 
   <div class="card" id="controlCard">
     <label style="margin-top:0">🍰 今日のメイン・メニュー</label>
-    <p class="hint kb-help">⌨️ キーボード（PC）：<b>1〜7</b> メニュー選択／<b>←→</b> 値段／<b>↑↓</b> 仕入れ／<b>Shift+矢印</b> サイド調整／<b>A</b> SNS広告／<b>H</b> ハッピーアワー／<b>D</b> サイド切替／<b>Enter</b> 営業スタート（イベント・成長の選択も数字キー）</p>
+    <p class="hint kb-help">⌨️ キーボード（PC）：<b>1〜7</b> メニュー選択／<b>←→</b> 値段／<b>↑↓</b> 仕入れ／<b>Shift+矢印</b> サイド調整／<b>A</b> SNS広告／<b>H</b> ハッピーアワー／<b>D</b> サイド切替／<b>Enter</b> 営業スタート（イベント・成長の選択は数字キー、または←→で選んでEnter）</p>
     <div class="menus" id="menus"></div>
 
     <label>💴 1品の値段：<output id="priceOut">500円</output></label>
@@ -524,8 +527,8 @@ function rollEvent(){
   $('eventCard').style.display='block';
   $('eventTitle').textContent=ev.title; $('eventText').textContent=ev.text;
   const box=$('eventBtns'); box.innerHTML='';
-  ev.choices.forEach(c=>{
-    const b=document.createElement('button'); b.className='ev-btn'; b.textContent=c.label;
+  ev.choices.forEach((c,idx)=>{
+    const b=document.createElement('button'); b.className='ev-btn'+(idx===0?' kb-focus':''); b.textContent='【'+(idx+1)+'】'+c.label;
     b.onclick=()=>{ const result=c.apply(); log(`🎲 イベント「${ev.title}」→ ${result}`,'eventlog'); pendingEvent=null; $('eventCard').style.display='none'; $('openBtn').disabled=false; if(['大感激','大好評','鳴り止まない','記事が楽しみ'].some(k=>result.includes(k))) setExpr('smile'); else if(['調子が悪く','足りず','効率ダウン','残念そう','お疲れ気味'].some(k=>result.includes(k))) setExpr('trouble'); render(); };
     box.appendChild(b);
   });
@@ -540,9 +543,9 @@ function showPerkChoice(){
   const picks=[...pool].sort(()=>Math.random()-0.5).slice(0,2);
   const box=$('perkBtns'); box.innerHTML='';
   $('perkCard').style.display='block';
-  picks.forEach(p=>{
-    const b=document.createElement('button'); b.className='ev-btn'; b.style.background='#6a3ec9';
-    b.innerHTML=p.name+'<br><small style="font-weight:600">'+p.desc+'</small>';
+  picks.forEach((p,idx)=>{
+    const b=document.createElement('button'); b.className='ev-btn'+(idx===0?' kb-focus':''); b.style.background='#6a3ec9';
+    b.innerHTML='【'+(idx+1)+'】'+p.name+'<br><small style="font-weight:600">'+p.desc+'</small>';
     b.onclick=()=>{ perksOwned.add(p.id); pendingPerk=false; $('perkCard').style.display='none'; log(`🌱 ミロの成長：「${p.name}」を習得！ ${p.desc}`,'good'); startDay(); say(lastReaction,lastExpr); render(); };
     box.appendChild(b);
   });
@@ -878,8 +881,17 @@ document.addEventListener('keydown', e=>{
   if(tag==='BUTTON'&&e.key==='Enter') return;
   const k=e.key;
   const pickBtn=(sel,n)=>{ const btns=document.querySelectorAll(sel); if(n>=1&&btns[n-1]){ btns[n-1].click(); return true; } return false; };
-  if(pendingEvent){ if(/^[1-9]$/.test(k)&&pickBtn('#eventCard button',+k)) e.preventDefault(); return; }
-  if(pendingPerk){ if(/^[1-9]$/.test(k)&&pickBtn('#perkCard button',+k)) e.preventDefault(); return; }
+  if(pendingEvent||pendingPerk){
+    const sel=pendingEvent?'#eventCard button':'#perkCard button';
+    const btns=[...document.querySelectorAll(sel)];
+    if(!btns.length) return;
+    let idx=btns.findIndex(b=>b.classList.contains('kb-focus')); if(idx<0) idx=0;
+    if(/^[1-9]$/.test(k)){ if(pickBtn(sel,+k)) e.preventDefault(); return; }
+    if(k==='ArrowRight'||k==='ArrowDown'){ btns.forEach(b=>b.classList.remove('kb-focus')); btns[(idx+1)%btns.length].classList.add('kb-focus'); e.preventDefault(); return; }
+    if(k==='ArrowLeft'||k==='ArrowUp'){ btns.forEach(b=>b.classList.remove('kb-focus')); btns[(idx-1+btns.length)%btns.length].classList.add('kb-focus'); e.preventDefault(); return; }
+    if(k==='Enter'){ btns[idx].click(); e.preventDefault(); return; }
+    return;
+  }
   if(k==='Enter'){ if(gameEnded){ const rb=$('restartBtn'); if(rb){ rb.click(); e.preventDefault(); } return; } const b=$('openBtn'); if(b&&!b.disabled){ b.click(); e.preventDefault(); } return; }
   if(/^[1-9]$/.test(k)){ const cards=document.querySelectorAll('#menus .menu'); const c=cards[+k-1]; if(c){ c.click(); e.preventDefault(); } return; }
   const step=(el,delta)=>{ if(!el) return; el.value=Math.max(+el.min,Math.min(+el.max,+el.value+delta)); el.dispatchEvent(new Event('input')); };
