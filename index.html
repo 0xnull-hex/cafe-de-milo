@@ -90,7 +90,7 @@
 <body>
 <div class="wrap">
   <h1>☕ ミロのわくわくカフェ経営・改</h1>
-  <p class="sub">主人公ミロと店を切り盛りする経営シミュレーション、パワーアップ版！<br>メニュー開発・設備投資・ランダムイベント・日替わりミッションに加え、<b>常連さんシステム</b>と<b>ミロの成長（毎晩2択）</b>、4日目の新メニュー解禁が追加されました。<br>7日間で資金 <b>30,000円</b> 以上でクリア！</p>
+  <p class="sub">主人公ミロと店を切り盛りする経営シミュレーション、パワーアップ版！<br>メニュー開発・設備投資・ランダムイベント・日替わりミッションに加え、<b>常連さんシステム</b>と<b>ミロの成長（毎晩2択）</b>、4日目の新メニュー解禁が追加されました。さらに新機能として<b>特別注文クエスト</b>、<b>曜日・週末ボーナス</b>、<b>セーブ＆記録（ベスト資金・クリア回数）</b>が入っています。<br>7日間で資金 <b>30,000円</b> 以上でクリア！</p>
 
   <div class="col-left">
   <div class="card hero">
@@ -118,6 +118,9 @@
     <div class="info-line" id="regulars">💛 常連さん：―</div>
     <div class="info-line" id="streak"></div>
     <div class="info-line" id="perksOwned"></div>
+    <div class="info-line" id="quest"></div>
+    <div class="info-line" id="records"></div>
+    <button id="loadBtn" style="display:none">💾 前回の続きから始める</button>
   </div>
 
   </div>
@@ -197,6 +200,8 @@ const MISSIONS=[
 ];
 let day,money,rep,genki,weatherPlan,mission,mod,pendingEvent,seatsLv,machineLv,interior,menuKey,mealUsed,stats,badges;
 let perksOwned,pendingPerk,lastReaction,lastExpr,regulars,streak,matchaUnlocked;
+let quest,startedPlay=false;
+const WEEKDAYS=['月','火','水','木','金','土','日'];
 const $=id=>document.getElementById(id);
 const logEl=$('log');
 function log(html,cls=''){const p=document.createElement('div');if(cls)p.className=cls;p.innerHTML=html;logEl.appendChild(p);logEl.scrollTop=logEl.scrollHeight;}
@@ -216,7 +221,9 @@ const PERKS=[
 ];
 function todayWeather(){return weatherPlan[day-1];}
 function render(){
-  $('day').textContent=day<=7?`${day} / 7日目`:'終了';
+  $('day').textContent=day<=7?`${day} / 7日目（${WEEKDAYS[(day-1)%7]}）`:'終了';
+  $('quest').innerHTML = quest ? `📝 特別注文：${quest.emoji}${quest.name}「今日は${MENUS[quest.fav].name}を${quest.maxPrice}円以下で${quest.minSold}品以上売ってほしいな」（報酬 ${yen(quest.reward)}＆仲良し度+2）` : '📝 特別注文：なし';
+  try{ $('records').textContent=`🏆 記録：ベスト資金 ${yen(Number(localStorage.getItem('milo_best')||0))}／クリア ${Number(localStorage.getItem('milo_clears')||0)}回／プレイ ${Number(localStorage.getItem('milo_plays')||0)}回`; $('loadBtn').style.display=(!startedPlay&&localStorage.getItem('milo_save'))?'block':'none'; }catch(e){}
   $('money').textContent=yen(money); $('rep').textContent=rep; $('genki').textContent=Math.round(genki);
   $('goalBar').style.width=Math.min(100,money/30000*100)+'%';
   $('goalLeft').textContent=money>=30000?'達成！🎉':yen(30000-money);
@@ -322,11 +329,33 @@ function showPerkChoice(){
   });
   say('今日もお疲れさまでした、店長。私、今日の経験で何か掴めた気がします……どっちを伸ばしましょうか？');
 }
+function saveGame(){
+  if(!startedPlay) return;
+  try{ const data={day,money,rep,genki,seatsLv,machineLv,interior,menuKey,stats,streak,matchaUnlocked,perks:[...perksOwned],friends:regulars.map(r=>r.friendship),weather:weatherPlan.map(w=>w.name)};
+    localStorage.setItem('milo_save', JSON.stringify(data)); }catch(e){}
+}
+function loadGame(){
+  try{ const d=JSON.parse(localStorage.getItem('milo_save')); if(!d) return;
+    day=d.day; money=d.money; rep=d.rep; genki=d.genki; seatsLv=d.seatsLv; machineLv=d.machineLv; interior=d.interior; menuKey=d.menuKey; stats=d.stats; streak=d.streak; matchaUnlocked=d.matchaUnlocked;
+    perksOwned=new Set(d.perks); pendingPerk=false; pendingEvent=null; $('perkCard').style.display='none'; $('eventCard').style.display='none';
+    regulars=[{name:'田中さん',emoji:'👴',fav:'coffee',friendship:0},{name:'ユイ',emoji:'🎒',fav:'latte',friendship:0},{name:'作家の佐藤さん',emoji:'✍️',fav:'coffee',friendship:0},{name:'ミカさん',emoji:'💼',fav:'cake',friendship:0},{name:'抹茶好きのリンさん',emoji:'🍵',fav:'matcha',friendship:0}];
+    regulars.forEach((r,i)=>r.friendship=d.friends[i]||0);
+    weatherPlan=d.weather.map(n=>WEATHERS.find(w=>w.name===n)||WEATHERS[1]);
+    logEl.innerHTML=''; $('result').style.display='none'; $('controlCard').style.display='block';
+    const p=$('price'); const mm=MENUS[menuKey]; p.min=mm.min; p.max=mm.max; p.value=mm.def;
+    startedPlay=true;
+    log(`💾 セーブデータから再開しました（${day}日目・資金 ${yen(money)}）。`,'day');
+    startDay(); render();
+    say('おかえりなさい、店長！続きから頑張りましょうね','smile');
+  }catch(e){}
+}
 function startDay(){
   if(day>=4&&!matchaUnlocked){ matchaUnlocked=true; log('🍵 4日目：新メニュー「抹茶ラテ」が解禁されました！曇りや雨の日に人気です。','good'); }
   mod={demandMult:1,costPlus:0,bonusMoney:0};
   mealUsed=false;
   mission=MISSIONS[Math.floor(Math.random()*MISSIONS.length)];
+  if(regulars){ const qRegs=regulars.filter(r=>r.fav!=='matcha'||matchaUnlocked); const qr=qRegs[Math.floor(Math.random()*qRegs.length)]; quest=qr?{name:qr.name,emoji:qr.emoji,fav:qr.fav,maxPrice:MENUS[qr.fav].def+100,minSold:15,reward:2500}:null; }
+  saveGame();
   rollEvent();
   render();
   const w=todayWeather(); if(w&&!pendingEvent) say(w.milo, (w.name==='快晴'||w.name==='近所でイベント')?'smile':(w.name==='雨'?'trouble':'normal'));
@@ -334,7 +363,7 @@ function startDay(){
 function start(){
   day=1; money=15000; rep=50; genki=100; seatsLv=0; machineLv=0; interior=false; menuKey='coffee';
   stats={soldOutDays:0,noWasteDays:0,totalSold:0}; badges=[];
-  perksOwned=new Set(); pendingPerk=false; streak=0; matchaUnlocked=false;
+  perksOwned=new Set(); pendingPerk=false; streak=0; matchaUnlocked=false; startedPlay=false; quest=null;
   regulars=[{name:'田中さん',emoji:'👴',fav:'coffee',friendship:0},{name:'ユイ',emoji:'🎒',fav:'latte',friendship:0},{name:'作家の佐藤さん',emoji:'✍️',fav:'coffee',friendship:0},{name:'ミカさん',emoji:'💼',fav:'cake',friendship:0},{name:'抹茶好きのリンさん',emoji:'🍵',fav:'matcha',friendship:0}];
   weatherPlan=Array.from({length:7},()=>WEATHERS[Math.floor(Math.random()*WEATHERS.length)]);
   logEl.innerHTML=''; $('result').style.display='none'; $('controlCard').style.display='block';
@@ -345,6 +374,7 @@ function start(){
 }
 $('openBtn').onclick=()=>{
   if(pendingEvent||pendingPerk) return;
+  startedPlay=true;
   const m=MENUS[menuKey];
   const price=+$('price').value, stock=+$('stock').value, ad=$('ad').checked;
   const unit=m.cost+mod.costPlus-(perksOwned.has('saver')?15:0);
@@ -357,6 +387,7 @@ $('openBtn').onclick=()=>{
   demand*=( (m.min+m.max)/2 + 100 )/ (price+100) * 1.18; // price sensitivity around menu midpoint
   demand*=(0.6+rep/100);
   demand*=w.mult;
+  if((day-1)%7===5||(day-1)%7===6) demand*=1.3; // weekend bonus (Sat/Sun)
   if(w.name==='雨'&&m.rainBonus) demand*=m.rainBonus;
   if((w.name==='くもり'||w.name==='雨')&&m.cloudBonus) demand*=m.cloudBonus;
   if(w.name==='近所でイベント'&&m.eventBonus) demand*=m.eventBonus;
@@ -412,6 +443,12 @@ $('openBtn').onclick=()=>{
     if(mission.reward.rep) rep=Math.min(100,rep+mission.reward.rep);
     log(`🎯 ミッション達成！「${mission.text}」${mission.rewardText} を獲得！`,'good');
   } else if(mission){ log(`🎯 ミッション未達成…「${mission.text}」`); }
+  if(quest){
+    if(menuKey===quest.fav && price<=quest.maxPrice && sold>=quest.minSold){
+      money+=quest.reward; const qr=regulars.find(r=>r.name===quest.name); if(qr) qr.friendship=Math.min(5,qr.friendship+2);
+      log(`📝 特別注文達成！${quest.emoji}${quest.name}の注文に応えられた。報酬 ${yen(quest.reward)}＆仲良し度+2！`,'good');
+    } else { log(`📝 特別注文は未達成…（${MENUS[quest.fav].name}を${quest.maxPrice}円以下で${quest.minSold}品以上）`); }
+  }
   log(`💰 資金は ${yen(money)} になりました。`);
   let reaction;
   if(genki<25) reaction='ふぅ……今日はちょっと疲れちゃいました。まかないケーキか、明日は軽めの仕入だと嬉しいな……なんて';
@@ -431,6 +468,10 @@ $('openBtn').onclick=()=>{
   render();
 };
 function finish(){
+  try{ localStorage.setItem('milo_plays', Number(localStorage.getItem('milo_plays')||0)+1);
+    if(money>Number(localStorage.getItem('milo_best')||0)) localStorage.setItem('milo_best', money);
+    if(money>=30000) localStorage.setItem('milo_clears', Number(localStorage.getItem('milo_clears')||0)+1);
+    localStorage.removeItem('milo_save'); }catch(e){}
   $('controlCard').style.display='none'; $('eventCard').style.display='none';
   const r=$('result'); r.style.display='block';
   let stars,title,miloLine;
@@ -452,6 +493,7 @@ function finish(){
   $('day').textContent='終了';
 }
 $('restartBtn').onclick=start;
+$('loadBtn').onclick=loadGame;
 start();
 </script>
 </body>
