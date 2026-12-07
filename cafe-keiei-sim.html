@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>わくわくカフェ経営 - シミュレーション</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Hiragino Sans","Yu Gothic",sans-serif;background:linear-gradient(180deg,#fff3e0,#ffe0b2 55%,#ffccbc);color:#3e2723;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:18px 14px 30px}
+  .wrap{width:100%;max-width:520px}
+  h1{font-size:26px;text-align:center;margin-bottom:4px}
+  .sub{text-align:center;font-size:13px;line-height:1.7;opacity:.85;margin-bottom:14px}
+  .card{background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 8px 24px rgba(62,39,35,.12);margin-bottom:12px}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;text-align:center}
+  .stat b{display:block;font-size:20px;margin-top:4px}
+  .stat span{font-size:12px;opacity:.7}
+  .goal{height:12px;background:#efebe9;border-radius:999px;overflow:hidden;margin-top:10px}
+  .goal>i{display:block;height:100%;background:linear-gradient(90deg,#ff9800,#ff5722);width:0%;transition:width .4s}
+  .goal-label{font-size:12px;margin-top:6px;text-align:right;opacity:.75}
+  label{display:block;font-weight:800;margin:14px 0 6px;font-size:15px}
+  label output{color:#e65100}
+  input[type=range]{width:100%;accent-color:#ff5722}
+  .hint{font-size:12px;opacity:.7;line-height:1.6}
+  .check{display:flex;align-items:center;gap:8px;background:#fff8e1;border:1px solid #ffe082;border-radius:12px;padding:10px 12px;margin-top:14px;font-size:14px;font-weight:700;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:#ff5722}
+  button{width:100%;margin-top:14px;border:none;border-radius:999px;padding:15px;font-size:17px;font-weight:900;background:#ff5722;color:#fff;cursor:pointer;box-shadow:0 6px 0 #bf360c}
+  button:active{transform:translateY(3px);box-shadow:0 3px 0 #bf360c}
+  #log{font-size:14px;line-height:1.9;height:190px;overflow-y:auto}
+  #log .day{font-weight:900;color:#e65100}
+  #log .good{color:#2e7d32;font-weight:700}
+  #log .bad{color:#c62828;font-weight:700}
+  #result{display:none;text-align:center}
+  #result .big{font-size:28px;font-weight:900;margin:8px 0}
+  .stars{font-size:30px;letter-spacing:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>☕ わくわくカフェ経営</h1>
+  <p class="sub">今度は反射神経もバトルも推理もなし。お店を経営するシミュレーションです。<br>7日間で資金を <b>30,000円</b> 以上にできれば繁盛店でクリア！</p>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><span>📅 日付</span><b id="day">1 / 7日目</b></div>
+      <div class="stat"><span>💰 資金</span><b id="money">¥12,000</b></div>
+      <div class="stat"><span>😊 人気度</span><b id="rep">50</b></div>
+    </div>
+    <div class="goal"><i id="goalBar"></i></div>
+    <div class="goal-label">目標 ¥30,000 まであと <span id="goalLeft">¥18,000</span></div>
+    <div style="margin-top:8px;font-size:14px" id="weather">🌤️ 今日の天気：晴れ（客足ふつう）</div>
+  </div>
+
+  <div class="card" id="controlCard">
+    <label>☕ コーヒー1杯の値段：<output id="priceOut">500円</output></label>
+    <input type="range" id="price" min="300" max="900" step="50" value="500">
+    <p class="hint">安いとお客さんは増えるけど利益は薄く、高いと利益は出るけど客足と人気が下がりがち。</p>
+
+    <label>📦 仕入れる杯数：<output id="stockOut">40杯（仕入 ¥6,000）</output></label>
+    <input type="range" id="stock" min="10" max="80" step="5" value="40">
+    <p class="hint">仕入原価は1杯150円。売れ残りはその日の終わりに廃棄になります。</p>
+
+    <label class="check"><input type="checkbox" id="ad"> 📣 SNS広告を出す（¥2,000／今日の客足アップ、人気+5）</label>
+
+    <button id="openBtn">🔓 今日の営業をはじめる</button>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:900;margin-bottom:6px">📖 経営日誌</div>
+    <div id="log"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="stars" id="resultStars">⭐⭐⭐</div>
+    <div class="big" id="resultTitle">繁盛店！</div>
+    <p id="resultText" style="line-height:1.8;font-size:14px"></p>
+    <button id="restartBtn">↻ もう一度経営する</button>
+  </div>
+</div>
+<script>
+let day, money, rep, weather;
+const weathers=[
+  {icon:'☀️', name:'快晴', mult:1.25, text:'客足アップ！'},
+  {icon:'🌤️', name:'晴れ', mult:1.0, text:'客足ふつう'},
+  {icon:'☁️', name:'くもり', mult:0.9, text:'客足やや少なめ'},
+  {icon:'🌧️', name:'雨', mult:0.65, text:'客足ダウン…常連さん頼み'},
+  {icon:'🎉', name:'近所でイベント', mult:1.5, text:'客足大幅アップ！'},
+];
+const $=id=>document.getElementById(id);
+const logEl=$('log');
+function log(html,cls=''){const p=document.createElement('div');if(cls)p.className=cls;p.innerHTML=html;logEl.appendChild(p);logEl.scrollTop=logEl.scrollHeight;}
+function yen(n){return '¥'+n.toLocaleString();}
+function pickWeather(){ weather=weathers[Math.floor(Math.random()*weathers.length)]; $('weather').textContent=`${weather.icon} 今日の天気：${weather.name}（${weather.text}）`; }
+function render(){
+  $('day').textContent = day<=7 ? `${day} / 7日目` : '終了';
+  $('money').textContent = yen(money);
+  $('rep').textContent = rep;
+  $('goalBar').style.width = Math.min(100, money/30000*100)+'%';
+  $('goalLeft').textContent = money>=30000 ? '達成！🎉' : yen(30000-money);
+  updateOutputs();
+}
+function updateOutputs(){
+  const price=+$('price').value, stock=+$('stock').value;
+  $('priceOut').textContent=price+'円';
+  $('stockOut').textContent=`${stock}杯（仕入 ${yen(stock*150)}）`;
+}
+$('price').oninput=updateOutputs; $('stock').oninput=updateOutputs;
+
+function start(){
+  day=1; money=12000; rep=50; logEl.innerHTML='';
+  $('result').style.display='none'; $('controlCard').style.display='block';
+  log('☕ カフェ「わくわく」がオープン！7日間で資金¥30,000を目指そう。','day');
+  pickWeather(); render();
+}
+$('openBtn').onclick=()=>{
+  const price=+$('price').value, stock=+$('stock').value, ad=$('ad').checked;
+  const cost=stock*150 + (ad?2000:0);
+  if(cost>money){ log(`<span class="bad">⚠️ 資金が足りません！仕入と広告で ${yen(cost)} 必要です。</span>`); return; }
+  money-=cost;
+  if(ad) rep=Math.min(100, rep+5);
+
+  // demand model
+  let demand = 42; // base
+  demand *= (600/price);            // price sensitivity
+  demand *= (0.6 + rep/100);        // reputation
+  demand *= weather.mult;
+  if(ad) demand *= 1.35;
+  demand *= (0.85 + Math.random()*0.3);
+  demand = Math.round(demand);
+
+  const sold=Math.min(stock, demand);
+  const waste=stock-sold;
+  const sales=sold*price;
+  money+=sales;
+
+  // reputation change
+  let repChange=0;
+  if(price<=450) repChange+=4; else if(price>=800) repChange-=6; else if(price>=700) repChange-=3;
+  if(waste===0 && demand>stock) repChange-=4; // sold out disappointment
+  if(demand>=stock) {} 
+  if(sold>=30) repChange+=2;
+  rep=Math.max(0, Math.min(100, rep+repChange));
+
+  log(`― ${day}日目（${weather.icon}${weather.name}）値段${price}円／仕入${stock}杯${ad?'／広告あり':''} ―`,'day');
+  log(`👥 来店 ${demand}人、販売 ${sold}杯、売上 <b>${yen(sales)}</b>（支出 ${yen(cost)}）`);
+  if(waste>0) log(`🗑️ 売れ残り ${waste}杯を廃棄しました。`, waste>=15?'bad':'');
+  if(demand>stock) log(`😢 売り切れで ${demand-stock}人が買えませんでした。`, 'bad');
+  if(repChange>0) log(`😊 人気度 +${repChange} → ${rep}`,'good');
+  if(repChange<0) log(`😟 人気度 ${repChange} → ${rep}`,'bad');
+  log(`💰 資金は ${yen(money)} になりました。`);
+
+  day++;
+  $('ad').checked=false;
+  if(day>7){ finish(); } else { pickWeather(); render(); }
+  render();
+};
+function finish(){
+  $('controlCard').style.display='none';
+  const r=$('result'); r.style.display='block';
+  let stars, title, text;
+  if(money>=40000){ stars='⭐⭐⭐⭐⭐'; title='伝説の繁盛店！'; }
+  else if(money>=30000){ stars='⭐⭐⭐⭐'; title='繁盛店でクリア！🎉'; }
+  else if(money>=20000){ stars='⭐⭐⭐'; title='まずまずの経営'; }
+  else if(money>=12000){ stars='⭐⭐'; title='現状維持…'; }
+  else { stars='⭐'; title='ちょっと苦しい経営'; }
+  $('resultStars').textContent=stars; $('resultTitle').textContent=title;
+  $('resultText').innerHTML=`最終資金は <b>${yen(money)}</b>、人気度は <b>${rep}</b> でした。<br>` + (money>=30000 ? '目標達成です！値付けと仕入のバランスが上手でしたね。' : '目標まであと '+yen(30000-money)+' でした。天気のいい日に仕入を増やすのがコツです。');
+  log(`🏁 7日間の営業が終了！最終資金 ${yen(money)}`,'day');
+  $('day').textContent='終了';
+}
+$('restartBtn').onclick=start;
+start();
+</script>
+</body>
+</html>
