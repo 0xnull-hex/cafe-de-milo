@@ -223,6 +223,17 @@
     <p class="hint" id="stockHint"></p>
 
     <label class="check"><input type="checkbox" id="ad"> 📣 ミロの写真でSNS広告（¥2,000／客足アップ、人気+5）</label>
+    <div style="margin-top:14px;border-top:1px dashed #d9bd93;padding-top:4px">
+      <label>🍽️ サイドメニュー（任意・同時販売）</label>
+      <select id="sideSel" style="width:100%;padding:10px;border-radius:10px;border:2px solid #d7ccc8;font-size:14px;background:#fffdf8;color:#453023"></select>
+      <div id="sideControls" style="display:none">
+        <label>サイドの価格 <output id="sidePriceOut"></output></label>
+        <input type="range" id="sidePrice" step="10">
+        <label>サイドの仕入 <output id="sideStockOut"></output></label>
+        <input type="range" id="sideStock" min="0" max="40" value="15" step="1">
+      </div>
+      <p class="hint" id="pairHint" style="margin-top:6px"></p>
+    </div>
 
     <button class="main" id="openBtn">🔓 今日の営業をはじめる</button>
     <button class="main" id="closeBtn" style="background:#8d7b68;box-shadow:0 6px 0 #6b5d4f">🏁 経営を終えて結果を見る</button>
@@ -334,6 +345,7 @@ function renderMenus(){
     box.appendChild(d);
   });
   $('priceHint').textContent=MENUS[menuKey].hint;
+  refreshSide();
 }
 function updateOutputs(){
   const m=MENUS[menuKey], price=+$('price').value, stock=+$('stock').value;
@@ -417,7 +429,7 @@ function showPerkChoice(){
 }
 function saveGame(){
   if(!startedPlay) return;
-  try{ const data={day,money,rep,genki,seatsLv,machineLv,interior,menuKey,stats,streak,matchaUnlocked,bruleeUnlocked,lemonadeUnlocked,maxMoney,perks:[...perksOwned],friends:regulars.map(r=>r.friendship),weather:weatherPlan.map(w=>w.name)};
+  try{ const data={day,money,rep,genki,seatsLv,machineLv,interior,menuKey,sideKey:($('sideSel')?$('sideSel').value:'none'),stats,streak,matchaUnlocked,bruleeUnlocked,lemonadeUnlocked,maxMoney,perks:[...perksOwned],friends:regulars.map(r=>r.friendship),weather:weatherPlan.map(w=>w.name)};
     localStorage.setItem('milo_save', JSON.stringify(data)); }catch(e){}
 }
 function loadGame(){
@@ -430,6 +442,7 @@ function loadGame(){
     logEl.innerHTML=''; $('result').style.display='none'; $('controlCard').style.display='block';
     const p=$('price'); const mm=MENUS[menuKey]; p.min=mm.min; p.max=mm.max; p.value=mm.def;
     startedPlay=true;
+    if(d.sideKey&&MENUS[d.sideKey]&&d.sideKey!==menuKey&&menuUnlocked(d.sideKey)){ $('sideSel').value=d.sideKey; const smm=MENUS[d.sideKey]; const spp=$('sidePrice'); spp.min=smm.min; spp.max=smm.max; spp.value=smm.def; syncSideControls(); }
     log(`💾 セーブデータから再開しました（${day}日目・資金 ${yen(money)}）。`,'day');
     startDay(); render();
     say('おかえりなさい、店長！続きから頑張りましょうね','smile');
@@ -457,17 +470,55 @@ function start(){
   weatherPlan=Array.from({length:7},()=>WEATHERS[Math.floor(Math.random()*WEATHERS.length)]);
   logEl.innerHTML=''; $('result').style.display='none'; $('controlCard').style.display='block';
   const p=$('price'); const m=MENUS.coffee; p.min=m.min;p.max=m.max;p.value=m.def;
+  const ss=$('sideSel'); if(ss){ ss.value='none'; syncSideControls(); }
   log('☕ Café de Milo 開店！エンドレス経営のはじまりです。最初の目標は資金¥30,000。毎週末に家賃¥8,000が引かれるので赤字に注意。明日の予報を見て仕入を計画するのがコツです。','day');
   log('ミロ「店長、値段と仕入はお任せします。淹れるのは私が全力でやりますからね！」','milo');
   startDay();
 }
+// ===== Side menu (sold alongside the main menu) =====
+const PAIRS={'cake|coffee':{mul:1.25,label:'コーヒー×ケーキセットは鉄板の組み合わせ！'},'brulee|latte':{mul:1.2,label:'ラテ×ブリュレは午後のご褒美セット♪'},'cake|matcha':{mul:1.2,label:'抹茶×ケーキは和洋折衷で人気！'},'cake|latte':{mul:1.2,label:'ラテ×ケーキは定番のカフェセット！'},'brulee|coffee':{mul:1.15,label:'コーヒー×ブリュレは大人の組み合わせ'},'cake|lemonade':{mul:1.15,label:'レモネード×ケーキは爽やかセット！'}};
+function pairInfo(a,b){ if(!a||!b||a==='none'||b==='none') return null; return PAIRS[[a,b].sort().join('|')]||null; }
+function menuUnlocked(k){ return k==='matcha'?matchaUnlocked : k==='brulee'?bruleeUnlocked : k==='lemonade'?lemonadeUnlocked : true; }
+function syncSideControls(){
+  const sel=$('sideSel'); if(!sel) return;
+  const v=sel.value, box=$('sideControls');
+  if(v==='none'||!MENUS[v]){ box.style.display='none'; }
+  else { box.style.display='block'; const sm=MENUS[v]; const sp=$('sidePrice'); sp.min=sm.min; sp.max=sm.max; if(+sp.value<sm.min||+sp.value>sm.max) sp.value=sm.def; }
+  updSideOut(); updatePairHint();
+}
+function updSideOut(){
+  const sp=$('sidePrice'), so=$('sidePriceOut'); if(sp&&so) so.textContent=yen(+sp.value);
+  const st=$('sideStock'), sto=$('sideStockOut'); if(st&&sto) sto.textContent=st.value+'個';
+}
+function updatePairHint(){
+  const el=$('pairHint'); if(!el) return;
+  const sv=$('sideSel')?$('sideSel').value:'none';
+  const pi=pairInfo(menuKey,sv);
+  el.textContent = sv==='none' ? 'サイドを付けると売上の柱が2本になります。組み合わせ次第で相性ボーナスも。' : (pi?('💡 相性ボーナス：'+pi.label+' サイド需要 +'+Math.round((pi.mul-1)*100)+'%'):'この組み合わせに相性ボーナスはありません。');
+}
+function refreshSide(){
+  const sel=$('sideSel'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='';
+  const o0=document.createElement('option'); o0.value='none'; o0.textContent='なし（メインだけ販売）'; sel.appendChild(o0);
+  Object.entries(MENUS).forEach(([k,m])=>{ if(k!==menuKey&&menuUnlocked(k)){ const o=document.createElement('option'); o.value=k; o.textContent=m.name+'（原価'+m.cost+'円）'; sel.appendChild(o); } });
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'none';
+  syncSideControls();
+}
+$('sideSel').addEventListener('change',syncSideControls);
+$('sidePrice').addEventListener('input',updSideOut);
+$('sideStock').addEventListener('input',updSideOut);
 $('openBtn').onclick=()=>{
   if(pendingEvent||pendingPerk) return;
   startedPlay=true;
   const m=MENUS[menuKey];
   const price=+$('price').value, stock=+$('stock').value, ad=$('ad').checked;
   const unit=m.cost+mod.costPlus-(perksOwned.has('saver')?15:0);
-  const cost=stock*unit+(ad?2000:0);
+  const sideKey=$('sideSel').value;
+  const sm=(sideKey!=='none'&&MENUS[sideKey]&&sideKey!==menuKey)?MENUS[sideKey]:null;
+  const sidePrice=sm?+$('sidePrice').value:0, sideStock=sm?+$('sideStock').value:0;
+  const sideUnit=sm?sm.cost+mod.costPlus-(perksOwned.has('saver')?15:0):0;
+  const cost=stock*unit+(sm?sideStock*sideUnit:0)+(ad?2000:0);
   if(cost>money){ log(`<span class="bad">⚠️ 資金が足りません！仕入と広告で ${yen(cost)} 必要です。</span>`); say('店長、お金が足りないみたいです……仕入を少し減らしてみましょうか','trouble'); return; }
   money-=cost;
   if(ad) rep=Math.min(100,rep+(perksOwned.has('sns')?8:5));
@@ -493,12 +544,41 @@ $('openBtn').onclick=()=>{
   const sold=Math.min(stock,demand), waste=stock-sold;
   const sales=sold*price+mod.bonusMoney;
   money+=sales;
+  // --- side menu sales ---
+  let sideDemand=0, sideSold=0, sideWaste=0, sideSales=0;
+  if(sm){
+    let d=sm.base;
+    d*=((sm.min+sm.max)/2+100)/(sidePrice+100)*1.18;
+    d*=(0.6+rep/100); d*=w.mult;
+    const wknd=((day-1)%7===5||(day-1)%7===6);
+    if(wknd) d*=1.3;
+    if(wknd&&sm.weekendBonus) d*=sm.weekendBonus;
+    if(w.name==='雨'&&sm.rainBonus) d*=sm.rainBonus;
+    if((w.name==='くもり'||w.name==='雨')&&sm.cloudBonus) d*=sm.cloudBonus;
+    if((w.name==='快晴'||w.name==='晴れ')&&sm.sunnyBonus) d*=sm.sunnyBonus;
+    if(w.name==='近所でイベント'&&sm.eventBonus) d*=sm.eventBonus;
+    if(ad) d*=(perksOwned.has('sns')?1.6:1.35);
+    d*=mod.demandMult;
+    if(sideKey==='latte'&&perksOwned.has('latteArt')) d*=1.25;
+    if(streak>=2) d*=(1+Math.min(0.2,streak*0.05));
+    d*=(1+machineLv*0.10);
+    if(genki<40) d*=0.9; if(genki<20) d*=0.85;
+    d*=0.45; // side menu sells at a lower rate than the main
+    const pi=pairInfo(menuKey,sideKey); if(pi) d*=pi.mul;
+    d*=(0.85+Math.random()*0.3);
+    sideDemand=Math.round(Math.min(d, Math.round(capacity()*0.6)));
+    sideSold=Math.min(sideStock,sideDemand); sideWaste=sideStock-sideSold; sideSales=sideSold*sidePrice;
+    money+=sideSales;
+  }
+  const totSold=sold+sideSold, totWaste=waste+sideWaste, totSales=sales+sideSales;
   const visitor=regulars[Math.floor(Math.random()*regulars.length)];
-  if(visitor.fav===menuKey && demand<=stock){
+  const servedMain=visitor.fav===menuKey&&demand<=stock, servedSide=sm&&visitor.fav===sideKey&&sideDemand<=sideStock;
+  const outMain=visitor.fav===menuKey&&demand>stock, outSide=sm&&visitor.fav===sideKey&&sideDemand>sideStock;
+  if(servedMain||servedSide){
     visitor.friendship=Math.min(5,visitor.friendship+1);
     const tip=300+visitor.friendship*200; money+=tip;
     log(`💛 常連の${visitor.emoji}${visitor.name}が来店！お気に入りの${MENUS[visitor.fav].name}に大満足。チップ ${yen(tip)}（仲良し度 ${visitor.friendship}）`,'good');
-  } else if(visitor.fav===menuKey && demand>stock){
+  } else if(outMain||outSide){
     visitor.friendship=Math.max(0,visitor.friendship-1);
     log(`💔 常連の${visitor.emoji}${visitor.name}が来たけど売り切れで帰ってしまった…（仲良し度 ${visitor.friendship}）`,'bad');
   }
@@ -513,13 +593,14 @@ $('openBtn').onclick=()=>{
   if(m.repBonus) repChange+=m.repBonus;
   rep=Math.max(0,Math.min(100,rep+repChange));
   // genki
-  genki=Math.max(0,Math.min(100, genki - Math.max(0,sold-30)*(perksOwned.has('genkiCare')?0.45:0.9) + (perksOwned.has('genkiCare')?20:12)));
-  stats.totalSold+=sold; if(demand>stock)stats.soldOutDays++; if(waste===0)stats.noWasteDays++;
+  genki=Math.max(0,Math.min(100, genki - Math.max(0,totSold-30)*(perksOwned.has('genkiCare')?0.45:0.9) + (perksOwned.has('genkiCare')?20:12)));
+  stats.totalSold+=totSold; if(demand>stock)stats.soldOutDays++; if(totWaste===0)stats.noWasteDays++;
 
   log(`― ${day}日目（${w.icon}${w.name}）${m.name} ${price}円／仕入${stock}個${ad?'／広告あり':''} ―`,'day');
   log(`👥 来店 ${demand}人、販売 ${sold}品、売上 <b>${yen(sales)}</b>（支出 ${yen(cost)}）`);
   if(waste>0) log(`🗑️ 売れ残り ${waste}個を廃棄。`,waste>=15?'bad':'');
   if(demand>stock) log(`😢 売り切れで ${demand-stock}人が買えませんでした。`,'bad');
+  if(sm) log(`🍽️ サイドの${sm.name}：来店 ${sideDemand}人、販売 ${sideSold}品、売上 <b>${yen(sideSales)}</b>${sideWaste>0?'（廃棄 '+sideWaste+'個）':''}${sideDemand>sideStock?'（売り切れ！）':''}${pairInfo(menuKey,sideKey)?' ✨相性ボーナス発動':''}`);
   if(repChange>0) log(`😊 人気度 +${repChange} → ${rep}`,'good');
   if(repChange<0) log(`😟 人気度 ${repChange} → ${rep}`,'bad');
   // report bars
@@ -528,14 +609,14 @@ $('openBtn').onclick=()=>{
   repDiv.innerHTML=`来店<div class="bar" style="background:#42a5f5;width:${demand/maxV*100}%"></div>販売<div class="bar" style="background:#66bb6a;width:${sold/maxV*100}%"></div>廃棄<div class="bar" style="background:#ef5350;width:${waste/maxV*100}%"></div>`;
   logEl.appendChild(repDiv); logEl.scrollTop=logEl.scrollHeight;
   // mission
-  const r={sold,waste,sales,cost,demand,stock};
+  const r={sold:totSold,waste:totWaste,sales:totSales,cost,demand,stock};
   if(mission&&mission.check(r)){
     if(mission.reward.money) money+=mission.reward.money;
     if(mission.reward.rep) rep=Math.min(100,rep+mission.reward.rep);
     log(`🎯 ミッション達成！「${mission.text}」${mission.rewardText} を獲得！`,'good');
   } else if(mission){ log(`🎯 ミッション未達成…「${mission.text}」`); }
   if(quest){
-    if(menuKey===quest.fav && price<=quest.maxPrice && sold>=quest.minSold){
+    if((menuKey===quest.fav && price<=quest.maxPrice && sold>=quest.minSold)||(sm&&sideKey===quest.fav && sidePrice<=quest.maxPrice && sideSold>=quest.minSold)){
       money+=quest.reward; const qr=regulars.find(r=>r.name===quest.name); if(qr) qr.friendship=Math.min(5,qr.friendship+2);
       log(`📝 特別注文達成！${quest.emoji}${quest.name}の注文に応えられた。報酬 ${yen(quest.reward)}＆仲良し度+2！`,'good');
     } else { log(`📝 特別注文は未達成…（${MENUS[quest.fav].name}を${quest.maxPrice}円以下で${quest.minSold}品以上）`); }
@@ -550,9 +631,9 @@ $('openBtn').onclick=()=>{
   else if(sold<15) reaction='今日は静かな一日でしたね……こういう日もあります。私のコーヒーで店長も一息ついてください';
   else reaction='お疲れさまでした、店長。今日の一杯、自分でもいい出来だったと思います♪';
   log('ミロ「'+reaction+'」','milo');
-  if(sold>=30&&waste<=5){ streak++; if(streak>=2) log(`🔥 好調コンボ ${streak}日連続！明日の需要にボーナスが付きます。`,'good'); } else streak=0;
+  if(totSold>=30&&totWaste<=5){ streak++; if(streak>=2) log(`🔥 好調コンボ ${streak}日連続！明日の需要にボーナスが付きます。`,'good'); } else streak=0;
   day++; $('ad').checked=false;
-  const goodDay = sold>=40 || (sales-cost)>=8000;
+  const goodDay = totSold>=40 || (totSales-cost)>=8000;
   const exprDay = (genki<25||waste>=15||demand>stock||sold<15) ? 'trouble' : (goodDay?'smile':'normal');
   lastReaction=reaction; lastExpr=exprDay;
   if((day-1)%7===0){
