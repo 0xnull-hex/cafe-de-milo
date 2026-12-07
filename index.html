@@ -211,6 +211,11 @@
 .action-bar .main{margin:0}
 #quickBar{display:none !important}
 </style>
+<style>
+.kb-help{display:none}
+.kb-help b{background:#f7ead9;border:1px solid #d9bd93;border-radius:4px;padding:0 4px}
+@media(min-width:1000px){ .kb-help{display:block} }
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -281,6 +286,7 @@
 
   <div class="card" id="controlCard">
     <label style="margin-top:0">🍰 今日のメイン・メニュー</label>
+    <p class="hint kb-help">⌨️ キーボード（PC）：<b>1〜7</b> メニュー選択／<b>←→</b> 値段／<b>↑↓</b> 仕入れ／<b>Shift+矢印</b> サイド調整／<b>A</b> SNS広告／<b>H</b> ハッピーアワー／<b>D</b> サイド切替／<b>Enter</b> 営業スタート（イベント・成長の選択も数字キー）</p>
     <div class="menus" id="menus"></div>
 
     <label>💴 1品の値段：<output id="priceOut">500円</output></label>
@@ -865,6 +871,33 @@ function applyScene(){
 }
 document.querySelectorAll('.scene-btn').forEach(b=>{ b.onclick=()=>{ sceneMode=b.dataset.scene; applyScene(); if(b.dataset.scene==='xmas') setCostume('xmas'); }; });
 document.querySelectorAll('.costume-btn').forEach(b=>{ b.onclick=()=>setCostume(b.dataset.costume); });
+document.addEventListener('keydown', e=>{
+  const tag=(e.target&&e.target.tagName)||'';
+  if(tag==='SELECT'||tag==='TEXTAREA') return;
+  if(tag==='INPUT'&&e.key.indexOf('Arrow')===0) return;
+  if(tag==='BUTTON'&&e.key==='Enter') return;
+  const k=e.key;
+  const pickBtn=(sel,n)=>{ const btns=document.querySelectorAll(sel); if(n>=1&&btns[n-1]){ btns[n-1].click(); return true; } return false; };
+  if(pendingEvent){ if(/^[1-9]$/.test(k)&&pickBtn('#eventCard button',+k)) e.preventDefault(); return; }
+  if(pendingPerk){ if(/^[1-9]$/.test(k)&&pickBtn('#perkCard button',+k)) e.preventDefault(); return; }
+  if(k==='Enter'){ if(gameEnded){ const rb=$('restartBtn'); if(rb){ rb.click(); e.preventDefault(); } return; } const b=$('openBtn'); if(b&&!b.disabled){ b.click(); e.preventDefault(); } return; }
+  if(/^[1-9]$/.test(k)){ const cards=document.querySelectorAll('#menus .menu'); const c=cards[+k-1]; if(c){ c.click(); e.preventDefault(); } return; }
+  const step=(el,delta)=>{ if(!el) return; el.value=Math.max(+el.min,Math.min(+el.max,+el.value+delta)); el.dispatchEvent(new Event('input')); };
+  if(e.shiftKey){
+    if(k==='ArrowLeft'){ step($('sidePrice'),-10); e.preventDefault(); }
+    else if(k==='ArrowRight'){ step($('sidePrice'),10); e.preventDefault(); }
+    else if(k==='ArrowUp'){ step($('sideStock'),1); e.preventDefault(); }
+    else if(k==='ArrowDown'){ step($('sideStock'),-1); e.preventDefault(); }
+    return;
+  }
+  if(k==='ArrowLeft'){ step($('price'),-10); e.preventDefault(); }
+  else if(k==='ArrowRight'){ step($('price'),10); e.preventDefault(); }
+  else if(k==='ArrowUp'){ step($('stock'),1); e.preventDefault(); }
+  else if(k==='ArrowDown'){ step($('stock'),-1); e.preventDefault(); }
+  else if(k==='a'||k==='A'){ const c=$('ad'); if(c){ c.checked=!c.checked; e.preventDefault(); } }
+  else if(k==='h'||k==='H'){ const c=$('happy'); if(c){ c.checked=!c.checked; e.preventDefault(); } }
+  else if(k==='d'||k==='D'){ const sel=$('sideSel'); if(sel&&sel.options.length){ sel.selectedIndex=(sel.selectedIndex+1)%sel.options.length; sel.dispatchEvent(new Event('change')); e.preventDefault(); } }
+});
 applyScene();
 setInterval(()=>{ if(sceneMode==='auto'||sceneMode==='xmas') applyScene(); }, 60000);
 start();
