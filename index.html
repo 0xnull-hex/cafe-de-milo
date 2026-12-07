@@ -833,7 +833,7 @@ function saveGame(){
       sideStock:($('sideStock')?+$('sideStock').value:0)
     };
     const data={
-      version:64, savedAt:Date.now(), phase:(pendingPerk?'perk':(pendingEvent?'event':'morning')),
+      version:65, savedAt:Date.now(), phase:(pendingPerk?'perk':(pendingEvent?'event':'morning')),
       day,money,rep,genki,seatsLv,machineLv,interior,terraceBought,pianoBought,secondShop,bond,bondShown,
       affoUnlocked,ichigoUnlocked,montblancUnlocked,hotchocoUnlocked,puddingUnlocked,pancakeUnlocked,milkteaUnlocked,parfaitUnlocked,sconeUnlocked,hojichaUnlocked,quicheUnlocked,tartUnlocked,sodaUnlocked,curryUnlocked,jellyUnlocked,croqueUnlocked,waffleUnlocked,ftoastUnlocked,napolitanUnlocked,tiramisuUnlocked,fsandUnlocked,alamodeUnlocked,viennaUnlocked,creamsodaUnlocked,omuriceUnlocked,chocolatUnlocked,anmitsuUnlocked,icedcoffeeUnlocked,smoothieUnlocked,chiffonUnlocked,chaiUnlocked,htoastUnlocked,royalteaUnlocked,mixjuiceUnlocked,mochaUnlocked,pumpkinUnlocked,eggsandUnlocked,pizzatoastUnlocked,millecrepeUnlocked,punchUnlocked,gratinUnlocked,maplelatteUnlocked,spotatoUnlocked,floatUnlocked,mtiramisuUnlocked,annivcakeUnlocked,stewUnlocked,champjellyUnlocked,gingerUnlocked,bavaroisUnlocked,fullcourseUnlocked,cheesecakeUnlocked,carbonaraUnlocked,cappuccinoUnlocked,crosandUnlocked,pannacottaUnlocked,roseteaUnlocked,menuKey,ui,stats,streak,matchaUnlocked,bruleeUnlocked,lemonadeUnlocked,maxMoney,
       staff,rivalPower,weekSales,perks:[...perksOwned],friends:regulars.map(r=>r.friendship),
@@ -858,7 +858,7 @@ function loadGame(auto=false){
   saveRestoring=true;
   try{
     day=d.day; money=d.money; maxMoney=d.maxMoney||d.money; gameEnded=false;
-    staff=d.staff||{sora:false,luna:false}; rivalPower=d.rivalPower||85; weekSales=Array.isArray(d.weekSales)?d.weekSales:[];
+    staff=d.staff||{sora:false,luna:false}; rivalPower=Math.min(d.rivalPower||85,500); weekSales=Array.isArray(d.weekSales)?d.weekSales:[];
     rep=(d.rep??50); genki=(d.genki??100); seatsLv=d.seatsLv||0; machineLv=d.machineLv||0; interior=!!d.interior;
     terraceBought=!!d.terraceBought; pianoBought=!!d.pianoBought; secondShop=!!d.secondShop; bond=d.bond||0; bondShown=d.bondShown||0;
     affoUnlocked=!!d.affoUnlocked; ichigoUnlocked=!!d.ichigoUnlocked; montblancUnlocked=!!d.montblancUnlocked; hotchocoUnlocked=!!d.hotchocoUnlocked; puddingUnlocked=!!d.puddingUnlocked; pancakeUnlocked=!!d.pancakeUnlocked; milkteaUnlocked=!!d.milkteaUnlocked; parfaitUnlocked=!!d.parfaitUnlocked; sconeUnlocked=!!d.sconeUnlocked; hojichaUnlocked=!!d.hojichaUnlocked; quicheUnlocked=!!d.quicheUnlocked; tartUnlocked=!!d.tartUnlocked; sodaUnlocked=!!d.sodaUnlocked; curryUnlocked=!!d.curryUnlocked; jellyUnlocked=!!d.jellyUnlocked; croqueUnlocked=!!d.croqueUnlocked; waffleUnlocked=!!d.waffleUnlocked; ftoastUnlocked=!!d.ftoastUnlocked; napolitanUnlocked=!!d.napolitanUnlocked; tiramisuUnlocked=!!d.tiramisuUnlocked; fsandUnlocked=!!d.fsandUnlocked; alamodeUnlocked=!!d.alamodeUnlocked; viennaUnlocked=!!d.viennaUnlocked; creamsodaUnlocked=!!d.creamsodaUnlocked; omuriceUnlocked=!!d.omuriceUnlocked; chocolatUnlocked=!!d.chocolatUnlocked; anmitsuUnlocked=!!d.anmitsuUnlocked; icedcoffeeUnlocked=!!d.icedcoffeeUnlocked; smoothieUnlocked=!!d.smoothieUnlocked; chiffonUnlocked=!!d.chiffonUnlocked; chaiUnlocked=!!d.chaiUnlocked; htoastUnlocked=!!d.htoastUnlocked; royalteaUnlocked=!!d.royalteaUnlocked; mixjuiceUnlocked=!!d.mixjuiceUnlocked; mochaUnlocked=!!d.mochaUnlocked; pumpkinUnlocked=!!d.pumpkinUnlocked; eggsandUnlocked=!!d.eggsandUnlocked; pizzatoastUnlocked=!!d.pizzatoastUnlocked; millecrepeUnlocked=!!d.millecrepeUnlocked; punchUnlocked=!!d.punchUnlocked; gratinUnlocked=!!d.gratinUnlocked; maplelatteUnlocked=!!d.maplelatteUnlocked; spotatoUnlocked=!!d.spotatoUnlocked; floatUnlocked=!!d.floatUnlocked; mtiramisuUnlocked=!!d.mtiramisuUnlocked; annivcakeUnlocked=!!d.annivcakeUnlocked; stewUnlocked=!!d.stewUnlocked; champjellyUnlocked=!!d.champjellyUnlocked; gingerUnlocked=!!d.gingerUnlocked; bavaroisUnlocked=!!d.bavaroisUnlocked; fullcourseUnlocked=!!d.fullcourseUnlocked; cheesecakeUnlocked=!!d.cheesecakeUnlocked; carbonaraUnlocked=!!d.carbonaraUnlocked; cappuccinoUnlocked=!!d.cappuccinoUnlocked; crosandUnlocked=!!d.crosandUnlocked; pannacottaUnlocked=!!d.pannacottaUnlocked; roseteaUnlocked=!!d.roseteaUnlocked; menuKey=(MENUS[d.menuKey]?d.menuKey:'coffee');
@@ -1202,7 +1202,7 @@ $('openBtn').onclick=()=>{
     const avg=period.length?period.reduce((a,b)=>a+b,0)/period.length:0;
     const friendSum=regulars.reduce((a,r)=>a+r.friendship,0);
     const myScore=Math.round(rep + avg/300 + friendSum);
-    const rp=rivalPower; rivalPower+=8;
+    const rp=Math.min(rivalPower,500); if(rivalPower>500) log('🕶️ Café Noirの快進撃もここまで。強さに陰りが見えてきたようです。','eventlog'); rivalPower=Math.min(rp+8,500);
     log(`🕶️ ― ライバル店「Café Noir」との人気対決！ ― あなたのスコア ${myScore}（人気${rep}＋売上${Math.round(avg/300)}＋常連${friendSum}） vs Noir ${rp}`,'day');
     if(myScore>=rp+5){ const prize=6000; money+=prize; rep=Math.min(100,rep+5); stats.rivalWins=(stats.rivalWins||0)+1; bond+=3;
       log(`👑 対決に勝利！賞金 ${yen(prize)}＆人気+5！`,'good');
